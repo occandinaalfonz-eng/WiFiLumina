@@ -41,6 +41,12 @@ function Table({ rows, cols, actions }) {
   )
 }
 
+const Logo = () => (
+  <svg className="logo" width="30" height="30" viewBox="0 0 34 34" aria-hidden="true">
+    <rect x="4" y="20" width="6" height="10" rx="2" /><rect x="14" y="13" width="6" height="17" rx="2" /><rect x="24" y="4" width="6" height="26" rx="2" />
+  </svg>
+)
+
 function Login({ onLogin }) {
   const [u, setU] = useState('')
   const [p, setP] = useState('')
@@ -49,17 +55,33 @@ function Login({ onLogin }) {
     e.preventDefault(); setErr('')
     try { onLogin(await api.post('login.php', { username: u, password: p })) } catch (x) { setErr(x.message) }
   }
+  const demo = (a, b) => { setU(a); setP(b); setErr('') }
   return (
-    <div className="card login">
-      <h1>WiFiLumina</h1>
-      <p className="muted">Local ISP Subscriber Billing</p>
-      <form onSubmit={submit}>
-        <input placeholder="Username" value={u} onChange={(e) => setU(e.target.value)} />
-        <input placeholder="Password" type="password" value={p} onChange={(e) => setP(e.target.value)} />
-        <button>Log in</button>
-      </form>
-      <Msg err={err} />
-      <p className="demo">Demo accounts: staff1 / staff123 (Billing Staff), maria / maria123 (Subscriber)</p>
+    <div className="login-wrap">
+      <section className="hero">
+        <div className="brand"><Logo /><span>WiFiLumina</span></div>
+        <h1>Internet billing for Sta. Lumina</h1>
+        <p>Keep subscriber accounts, monthly bills and payments in one place, so nobody is overcharged and no unpaid account stays connected.</p>
+        <ul>
+          <li>Plan changes mid-month are billed fairly, day by day</li>
+          <li>Accounts unpaid for over 30 days show up on a disconnect list</li>
+          <li>Subscribers see only their own bills and payments</li>
+        </ul>
+      </section>
+      <section className="signin">
+        <h2>Log in</h2>
+        <form onSubmit={submit}>
+          <label>Username<input value={u} onChange={(e) => setU(e.target.value)} autoComplete="username" /></label>
+          <label>Password<input type="password" value={p} onChange={(e) => setP(e.target.value)} autoComplete="current-password" /></label>
+          <button className="primary">Log in</button>
+        </form>
+        <Msg err={err} />
+        <div className="demo">
+          <p>Demo accounts: staff1 / staff123 (Billing Staff), maria / maria123 (Subscriber). Click one to fill the form.</p>
+          <button type="button" onClick={() => demo('staff1', 'staff123')}>Billing Staff</button>
+          <button type="button" onClick={() => demo('maria', 'maria123')}>Subscriber</button>
+        </div>
+      </section>
     </div>
   )
 }
@@ -71,7 +93,7 @@ function Subscribers({ staff }) {
   if (!staff) {
     const s = rows[0]
     return s ? (
-      <div className="card"><h2>My account</h2>
+      <div className="card">
         <p><b>{s.full_name}</b> · {s.email} · {s.phone}</p><p>{s.address}</p>
         <p>Plan: <b>{s.plan_name}</b> ({money(s.monthly_fee)}/month) · Status: {badge(s.account_status)}</p>
       </div>) : <Msg err={err || 'No subscriber account linked to this login.'} />
@@ -81,7 +103,7 @@ function Subscribers({ staff }) {
   const toggle = (s) => run(() => api.put(`subscribers.php?id=${s.id}`,
     { account_status: s.account_status === 'active' ? 'disconnected' : 'active' }), 'Account status updated.')
   return (
-    <div className="card"><h2>Subscribers</h2><Msg m={msg} err={err} />
+    <div className="card"><Msg m={msg} err={err} />
       <Table rows={rows} cols={[['full_name', 'Name'], ['phone', 'Phone'], ['monthly_fee', 'Fee', money], ['account_status', 'Status', badge]]}
         actions={(s) => (<>
           <select value={s.plan_id} onChange={(e) => change(s, e.target.value)}>
@@ -100,7 +122,7 @@ function Plans() {
   const add = (e) => { e.preventDefault(); run(() => api.post('plans.php', { ...f, monthly_fee: Number(f.monthly_fee) }), 'Plan added.') }
   const toggle = (p) => run(() => api.put(`plans.php?id=${p.id}`, { status: p.status === 'active' ? 'inactive' : 'active' }), 'Plan updated.')
   return (
-    <div className="card"><h2>Plans</h2>
+    <div className="card">
       <form className="row" onSubmit={add}>
         <input placeholder="Name" value={f.plan_name} onChange={(e) => setF({ ...f, plan_name: e.target.value })} />
         <input placeholder="Speed (25 Mbps)" value={f.speed} onChange={(e) => setF({ ...f, speed: e.target.value })} />
@@ -122,7 +144,7 @@ function Bills({ staff }) {
   const [month, setMonth] = useState(new Date().toISOString().slice(0, 7))
   const gen = (e) => { e.preventDefault(); run(() => api.post('bills.php', { subscriber_id: Number(sid), billing_period: month }), 'Bill generated.') }
   return (
-    <div className="card"><h2>{staff ? 'Bills' : 'My bills'}</h2>
+    <div className="card">
       {staff && (
         <form className="row" onSubmit={gen}>
           <select value={sid} onChange={(e) => setSid(e.target.value)}>
@@ -150,7 +172,7 @@ function Payments({ staff }) {
       (r) => `Payment recorded. Bill is ${r.bill_status.replace('_', ' ')}; balance left ${money(r.balance_left)}.`)
   }
   return (
-    <div className="card"><h2>{staff ? 'Payments' : 'My payment history'}</h2>
+    <div className="card">
       {staff && (
         <form className="row" onSubmit={pay}>
           <select value={f.bill_id} onChange={(e) => setF({ ...f, bill_id: e.target.value })}>
@@ -176,7 +198,7 @@ function Overdue() {
   const [msg, run] = useAct(load)
   const off = (r) => run(() => api.put(`subscribers.php?id=${r.subscriber_id}`, { account_status: 'disconnected' }), 'Account disconnected.')
   return (
-    <div className="card"><h2>Overdue accounts (unpaid over 30 days)</h2><Msg m={msg} err={err} />
+    <div className="card"><Msg m={msg} err={err} />
       <Table rows={rows} cols={[['full_name', 'Subscriber'], ['total_amount', 'Amount', money], ['due_date', 'Due'],
         ['days_overdue', 'Days overdue'], ['account_status', 'Status', badge]]}
         actions={(r) => r.account_status === 'active' && <button className="sm" onClick={() => off(r)}>Disconnect</button>} />
@@ -197,15 +219,28 @@ export default function App() {
     : [['subscribers', 'My account'], ['bills', 'My bills'], ['payments', 'Payments']]
   const cur = tab || tabs[0][0]
   const logout = async () => { await api.del('login.php').catch(() => {}); setUser(null) }
+  const head = {
+    subscribers: staff ? ['Subscribers', 'Change a subscriber’s plan (the bill is prorated), or disconnect and reconnect their service.'] : ['My account', 'Your details, current plan and connection status.'],
+    plans: ['Plans', 'The internet plans you offer. Inactive plans cannot be chosen.'],
+    bills: staff ? ['Bills', 'Generate one bill per subscriber for each month.'] : ['My bills', 'What you owe and when it is due.'],
+    payments: staff ? ['Payments', 'Record what a subscriber paid against an unpaid bill.'] : ['Payment history', 'Every payment you have made.'],
+    overdue: ['Overdue accounts', 'Unpaid for more than 30 days. These accounts can be disconnected.'],
+  }[cur]
   return (
-    <div className="app">
-      <header><b>WiFiLumina</b><span>{user.username} · {staff ? 'Billing Staff' : 'Subscriber'}</span><button className="sm" onClick={logout}>Log out</button></header>
-      <nav>{tabs.map((t) => <button key={t[0]} className={cur === t[0] ? 'on' : ''} onClick={() => setTab(t[0])}>{t[1]}</button>)}</nav>
-      {cur === 'subscribers' && <Subscribers staff={staff} />}
-      {cur === 'plans' && staff && <Plans />}
-      {cur === 'bills' && <Bills staff={staff} />}
-      {cur === 'payments' && <Payments staff={staff} />}
-      {cur === 'overdue' && staff && <Overdue />}
+    <div className="shell">
+      <aside>
+        <div className="brand"><Logo /><span>WiFiLumina</span></div>
+        <nav>{tabs.map((t) => <button key={t[0]} className={cur === t[0] ? 'on' : ''} onClick={() => setTab(t[0])}>{t[1]}</button>)}</nav>
+        <div className="me"><b>{user.username}</b><span>{staff ? 'Billing Staff' : 'Subscriber'}</span><button className="ghost" onClick={logout}>Log out</button></div>
+      </aside>
+      <main>
+        <div className="pagehead"><h1>{head[0]}</h1><p>{head[1]}</p></div>
+        {cur === 'subscribers' && <Subscribers staff={staff} />}
+        {cur === 'plans' && staff && <Plans />}
+        {cur === 'bills' && <Bills staff={staff} />}
+        {cur === 'payments' && <Payments staff={staff} />}
+        {cur === 'overdue' && staff && <Overdue />}
+      </main>
     </div>
   )
 }
